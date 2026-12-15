@@ -25,11 +25,11 @@
   <div id="statut">En attente.</div>
   <div id="verdict">-</div>
   <button id="confirmer" style="display:none">Je confirme (validation humaine)</button>
-  <label>Objet à vérifier :
+  <label>Élément du poste à vérifier :
     <select id="cible">
-      <option value="cell phone">téléphone</option><option value="bottle">bouteille</option>
-      <option value="cup">tasse</option><option value="laptop">ordinateur</option>
-      <option value="book">livre</option><option value="person">personne</option>
+      <option value="laptop">PC / ordinateur</option>
+      <option value="keyboard">clavier</option>
+      <option value="mouse">souris</option>
     </select></label>
   <label>Seuil de confiance : <b id="vSeuil">0.60</b>
     <input type="range" id="seuil" min="0.3" max="0.95" step="0.05" value="0.6" style="width:100%"></label>
@@ -58,7 +58,7 @@ const $ = id => document.getElementById(id);
 const video = $('video'), canvas = $('dessin'), ctx = canvas.getContext('2d');
 let modele = null, historique = [], humainOK = false, derniereMesure = performance.now();
 
-function reinitialiserDecision() {   // évite d'utiliser un historique devenu obsolète
+function reinitialiserDecision() {
   historique = [];
   humainOK = false;
 }
@@ -71,11 +71,11 @@ $('cible').onchange = reinitialiserDecision;
 $('confirmer').onclick = () => { humainOK = true; };
 
 $('start').onclick = async () => {
-  $('start').disabled = true;        // évite de lancer plusieurs boucles / flux
+  $('start').disabled = true;
   try {
     $('statut').textContent = 'Chargement du modèle (10-20 s la première fois)...';
     await tf.ready();
-    modele = await cocoSsd.load({ base: 'lite_mobilenet_v2' }); // vraie version légère, exécutée SUR le téléphone
+    modele = await cocoSsd.load({ base: 'lite_mobilenet_v2' });
     const flux = await navigator.mediaDevices.getUserMedia(
       { video: { facingMode: { ideal: 'environment' }, width: 640, height: 480 }, audio: false });
     video.srcObject = flux;
@@ -107,7 +107,7 @@ async function boucle() {
       if (n === 'ignore') return;
       const [x, y, w, h] = p.bbox;
       ctx.strokeStyle = ctx.fillStyle = (n === 'sur') ? '#00e676' : '#ffab00';
-      ctx.setLineDash(n === 'sur' ? [] : [8, 6]);   // pointillés = incertain
+      ctx.setLineDash(n === 'sur' ? [] : [8, 6]);
       ctx.strokeRect(x, y, w, h);
       ctx.fillText((n === 'sur' ? '' : '? ') + p.class + ' ' + Math.round(p.score * 100) + '%',
                    x + 4, Math.max(20, y + 20));
@@ -120,17 +120,17 @@ async function boucle() {
     const d = decider(historique);
     const v = $('verdict');
     if (d === 'VALIDE_AUTO') {
-      humainOK = false;                       // une ancienne confirmation ne doit pas être réutilisée
-      v.textContent = 'Étape validée (IA sûre)';
+      humainOK = false;
+      v.textContent = 'Élément validé (IA sûre)';
       v.style.color = '#00e676';
       $('confirmer').style.display = 'none';
     } else if (d === 'DEMANDER_HUMAIN') {
       $('confirmer').style.display = humainOK ? 'none' : 'inline-block';
-      v.textContent = humainOK ? 'Validée par l\'humain' : 'Incertain : validation humaine requise';
+      v.textContent = humainOK ? 'Validé par l\'humain' : 'Incertain : validation humaine requise';
       v.style.color = humainOK ? '#00e676' : '#ffab00';
     } else {
       humainOK = false;
-      v.textContent = 'Objet "' + cible + '" non détecté';
+      v.textContent = 'Élément "' + cible + '" non détecté';
       v.style.color = '#fff';
       $('confirmer').style.display = 'none';
     }
@@ -142,7 +142,7 @@ async function boucle() {
   } catch (e) {
     $('statut').textContent = 'Erreur de détection : ' + e.message;
   }
-  requestAnimationFrame(boucle);   // la boucle continue même après une erreur ponctuelle
+  requestAnimationFrame(boucle);
 }
 </script>
 </body>
