@@ -48,32 +48,32 @@
 </a-scene>
 
 <script>
-/* ===================== COUCHE DONNÉES : capteur SIMULÉ ===================== */
+/* ===================== COUCHE DONNÉES : capteur SIMULÉ (température CPU) ===================== */
 const etat = {
   t0: performance.now(),
   panne: false,
   tPanne: 0,
   reseauCoupe: false,
-  temperature: 60,
+  temperature: 55,
   derniereMaj: performance.now(),
   marqueurVisible: false
 };
 
 function lireCapteur() {
   const t = (performance.now() - etat.t0) / 1000;
-  let T = 60 + 4 * Math.sin(t / 6) + (Math.random() - 0.5) * 1.2;
-  if (etat.panne) T += Math.min(50, t - etat.tPanne) * 0.9;
+  let T = 55 + 5 * Math.sin(t / 6) + (Math.random() - 0.5) * 1.2;   // fonctionnement normal + bruit
+  if (etat.panne) T += Math.min(50, t - etat.tPanne) * 0.9;          // dérive en cas de panne
   return T;
 }
 
-setInterval(() => {
-  if (etat.reseauCoupe) return;
+setInterval(() => {                 // le "réseau" apporte une mesure toutes les 500 ms
+  if (etat.reseauCoupe) return;     // réseau coupé : plus de nouvelle donnée
   etat.temperature = lireCapteur();
   etat.derniereMaj = performance.now();
 }, 500);
 
 /* ===================== COUCHE MÉTIER : règles d'alerte ===================== */
-function niveau(T) { return T >= 100 ? 'critique' : T >= 85 ? 'alerte' : 'normal'; }
+function niveau(T) { return T >= 95 ? 'critique' : T >= 80 ? 'alerte' : 'normal'; }
 const COULEURS = { normal: '#43a047', alerte: '#fb8c00', critique: '#e53935', perimee: '#9e9e9e' };
 
 /* ===================== COUCHE EXPÉRIENCE : affichage ===================== */
@@ -83,8 +83,8 @@ const bandeau = document.getElementById('bandeau');
 
 function rafraichir() {
   const age = (performance.now() - etat.derniereMaj) / 1000;
-  const perimee = age > 3;
-  const nReel = niveau(etat.temperature);
+  const perimee = age > 3;                       // donnée trop ancienne : on le dit !
+  const nReel = niveau(etat.temperature);        // niveau de la dernière valeur connue
   const n = perimee ? 'perimee' : nReel;
 
   const h = Math.max(0.05, Math.min(1, (etat.temperature - 40) / 80)) * 0.6;
@@ -92,9 +92,10 @@ function rafraichir() {
   jauge.setAttribute('position', { x: 0.55, y: h / 2, z: 0 });
   jauge.setAttribute('color', COULEURS[n]);
 
-  let texte = etat.temperature.toFixed(1) + ' °C\n';
+  let texte = 'CPU ' + etat.temperature.toFixed(1) + ' °C\n';
   if (perimee) {
     texte += 'DONNEE PERIMEE (' + age.toFixed(0) + ' s)';
+    // sécurité : une donnée périmée ne doit pas cacher une alerte déjà en cours
     if (nReel !== 'normal') texte += '\nDernier etat : ' + nReel.toUpperCase();
   } else {
     texte += 'maj il y a ' + age.toFixed(1) + ' s';
