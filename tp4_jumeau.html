@@ -62,7 +62,7 @@ const etat = {
 function lireCapteur() {
   const t = (performance.now() - etat.t0) / 1000;
   let T = 60 + 4 * Math.sin(t / 6) + (Math.random() - 0.5) * 1.2;
-  if (etat.panne) T += Math.min(45, (t - etat.tPanne) * 1.5);
+  if (etat.panne) T += Math.min(50, t - etat.tPanne) * 0.9;
   return T;
 }
 
@@ -81,4 +81,57 @@ const jauge   = document.getElementById('jauge');
 const mesure  = document.getElementById('mesure');
 const bandeau = document.getElementById('bandeau');
 
-function
+function rafraichir() {
+  const age = (performance.now() - etat.derniereMaj) / 1000;
+  const perimee = age > 3;
+  const nReel = niveau(etat.temperature);
+  const n = perimee ? 'perimee' : nReel;
+
+  const h = Math.max(0.05, Math.min(1, (etat.temperature - 40) / 80)) * 0.6;
+  jauge.setAttribute('height', h);
+  jauge.setAttribute('position', { x: 0.55, y: h / 2, z: 0 });
+  jauge.setAttribute('color', COULEURS[n]);
+
+  let texte = etat.temperature.toFixed(1) + ' °C\n';
+  if (perimee) {
+    texte += 'DONNEE PERIMEE (' + age.toFixed(0) + ' s)';
+    if (nReel !== 'normal') texte += '\nDernier etat : ' + nReel.toUpperCase();
+  } else {
+    texte += 'maj il y a ' + age.toFixed(1) + ' s';
+    if (nReel === 'alerte')   texte += '\nALERTE';
+    if (nReel === 'critique') texte += '\nCRITIQUE - arret conseille';
+  }
+  mesure.setAttribute('color', COULEURS[n]);
+  mesure.setAttribute('value', texte);
+}
+setInterval(rafraichir, 200);
+
+/* ===================== Alignement incertain : on masque ===================== */
+const marqueur = document.getElementById('marqueur');
+marqueur.addEventListener('markerFound', () => {
+  etat.marqueurVisible = true;
+  bandeau.textContent = 'Marqueur détecté : jumeau actif.';
+});
+marqueur.addEventListener('markerLost', () => {
+  etat.marqueurVisible = false;
+  bandeau.textContent = 'Alignement perdu : annotations masquées (une consigne mal placée est dangereuse).';
+});
+
+/* ===================== Commandes de test ===================== */
+document.getElementById('bPanne').onclick = () => {
+  if (etat.panne) return;
+  etat.panne = true;
+  etat.tPanne = (performance.now() - etat.t0) / 1000;
+};
+document.getElementById('bReseau').onclick = e => {
+  etat.reseauCoupe = !etat.reseauCoupe;
+  e.target.textContent = etat.reseauCoupe ? 'Rétablir le réseau' : 'Couper le réseau';
+};
+document.getElementById('bReset').onclick = () => {
+  etat.panne = false;
+  etat.reseauCoupe = false;
+  document.getElementById('bReseau').textContent = 'Couper le réseau';
+};
+</script>
+</body>
+</html>
